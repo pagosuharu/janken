@@ -1,0 +1,2176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>JANKEN ONLINE | オンライン対戦ジャンケン</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-grad-1: #1e293b;
+      --bg-grad-2: #0b1120;
+      --card: rgba(30, 41, 59, 0.82);
+      --card-border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --rock: #ef4444;
+      --rock-bg: rgba(239, 68, 68, 0.16);
+      --scissors: #f59e0b;
+      --scissors-bg: rgba(245, 158, 11, 0.16);
+      --paper: #3b82f6;
+      --paper-bg: rgba(59, 130, 246, 0.16);
+      --win: #22c55e;
+      --lose: #f43f5e;
+      --draw: #eab308;
+      --radius: 18px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% 0%, var(--bg-grad-1), var(--bg-grad-2) 70%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Inter", "Segoe UI", sans-serif;
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 460px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: calc(12px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      height: 36px;
+      min-width: 36px;
+      padding: 0 10px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Status Pill */
+    .conn-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--card-border);
+      font-size: 12px;
+    }
+
+    .conn-status {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #64748b;
+      flex-shrink: 0;
+    }
+
+    .dot.online { background: var(--win); box-shadow: 0 0 8px var(--win); }
+    .dot.demo { background: var(--scissors); box-shadow: 0 0 8px var(--scissors); }
+    .dot.error { background: var(--lose); box-shadow: 0 0 8px var(--lose); }
+
+    .conn-link {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    /* Views */
+    .view {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 800;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Form Controls */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 15px;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input[type="text"]:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    /* Segmented Tabs */
+    .seg-control {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 4px;
+      border-radius: 13px;
+      border: 1px solid var(--card-border);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 8px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(56, 189, 248, 0.25);
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 13px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s ease, opacity 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.28);
+    }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.26);
+    }
+
+    .btn-secondary {
+      background: rgba(51, 65, 85, 0.85);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+    }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.16);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.35);
+    }
+
+    .btn-sm {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 12px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+
+    /* Public Room List */
+    .room-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .room-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--card-border);
+    }
+
+    .room-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .room-host {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .room-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .empty-note {
+      text-align: center;
+      padding: 16px 8px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge-public { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .badge-private { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .badge-cpu { background: rgba(129, 140, 248, 0.2); color: #c7d2fe; }
+
+    /* Waiting View */
+    .waiting-box {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 24px 16px;
+    }
+
+    .pulse-ring {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.16);
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45); }
+      70% { box-shadow: 0 0 0 18px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+
+    .code-display {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px dashed rgba(56, 189, 248, 0.5);
+      border-radius: 14px;
+      padding: 12px 20px;
+      width: 100%;
+    }
+
+    .code-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .code-value {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      word-break: break-all;
+    }
+
+    .share-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+
+    /* Battle Arena */
+    .arena {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .player-panel {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .player-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .player-name {
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .score-pill {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--card-border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fde047;
+    }
+
+    .hand-stage {
+      height: 112px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .hand-stage.ready {
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .hand-stage.win {
+      border-color: var(--win);
+      background: rgba(34, 197, 94, 0.14);
+    }
+
+    .hand-stage.lose {
+      border-color: var(--lose);
+      background: rgba(244, 63, 94, 0.12);
+    }
+
+    .hand-emoji {
+      font-size: 52px;
+      line-height: 1;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .hand-emoji.pop {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.4) rotate(-12deg); opacity: 0; }
+      100% { transform: scale(1) rotate(0); opacity: 1; }
+    }
+
+    .hand-caption {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    /* Center Banner */
+    .center-banner {
+      text-align: center;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 68px;
+    }
+
+    .round-tag {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    .result-text {
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    .result-text.win { color: var(--win); }
+    .result-text.lose { color: var(--lose); }
+    .result-text.draw { color: var(--draw); }
+
+    .result-sub {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Hand Buttons */
+    .hand-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .hand-btn {
+      border: 2px solid transparent;
+      border-radius: 16px;
+      padding: 14px 6px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 800;
+      transition: transform 0.12s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .hand-btn:active { transform: scale(0.94); }
+    .hand-btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+
+    .hand-btn.rock { background: var(--rock-bg); border-color: rgba(239, 68, 68, 0.45); }
+    .hand-btn.scissors { background: var(--scissors-bg); border-color: rgba(245, 158, 11, 0.45); }
+    .hand-btn.paper { background: var(--paper-bg); border-color: rgba(59, 130, 246, 0.45); }
+
+    .hand-btn.selected {
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
+      opacity: 1 !important;
+    }
+
+    .hand-btn .emoji { font-size: 36px; line-height: 1; }
+    .hand-btn .label { font-size: 13px; }
+
+    .battle-footer {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 20px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .help-text {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    .code-box {
+      background: #020617;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+      overflow-x: auto;
+      white-space: pre;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+      max-width: 90vw;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">✌️</div>
+        <div>
+          <div class="brand-title">JANKEN ONLINE</div>
+          <div class="brand-sub">合言葉あり / なし対応</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnSound" class="icon-btn" type="button" aria-label="効果音の切り替え">🔊</button>
+        <button id="btnConfig" class="icon-btn" type="button" aria-label="Firebase設定">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Connection Bar -->
+    <div class="conn-bar">
+      <div class="conn-status">
+        <span id="connDot" class="dot demo"></span>
+        <span id="connLabel">オフライン練習モード（Firebase未設定）</span>
+      </div>
+      <button id="btnOpenConfigInline" class="conn-link" type="button">設定</button>
+    </div>
+
+    <!-- VIEW 1: LOBBY -->
+    <main id="viewLobby" class="view active">
+      <section class="card">
+        <div class="field">
+          <label for="inputName">あなたの名前</label>
+          <input id="inputName" type="text" maxlength="12" placeholder="例: ハル" autocomplete="nickname" />
+        </div>
+        <div class="seg-control" role="tablist" aria-label="モード選択">
+          <button id="tabJoin" class="seg-btn active" type="button" role="tab" aria-selected="true">🚪 部屋に入る</button>
+          <button id="tabCreate" class="seg-btn" type="button" role="tab" aria-selected="false">🏠 部屋を作る</button>
+        </div>
+      </section>
+
+      <!-- Join Panel -->
+      <section id="panelJoin" class="card">
+        <div class="card-title">
+          <span>🔓 合言葉なし（公開部屋）</span>
+          <button id="btnQuickMatch" class="btn btn-emerald btn-sm" type="button">⚡ クイック対戦</button>
+        </div>
+        <div id="publicRoomList" class="room-list">
+          <div class="empty-note">Firebaseを設定すると、公開中の部屋がここにリアルタイム表示されます。</div>
+        </div>
+
+        <div style="height: 14px;"></div>
+
+        <div class="card-title">
+          <span>🔒 合言葉ありで参加</span>
+        </div>
+        <div class="field">
+          <div class="input-row">
+            <input id="inputJoinPass" type="text" maxlength="16" placeholder="合言葉 または 4桁ID" />
+            <button id="btnJoinPrivate" class="btn btn-primary btn-sm" type="button">入室</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Create Panel -->
+      <section id="panelCreate" class="card hidden">
+        <div class="card-title">
+          <span>部屋の公開設定</span>
+        </div>
+        <div class="field">
+          <div class="seg-control" role="radiogroup" aria-label="合言葉の有無">
+            <button id="optPublic" class="seg-btn active" type="button">🔓 合言葉なし</button>
+            <button id="optPrivate" class="seg-btn" type="button">🔒 合言葉あり</button>
+          </div>
+        </div>
+        <p id="privacyHint" class="help-text" style="margin-bottom: 12px;">
+          公開部屋としてロビー一覧に表示され、誰でもワンタップで参加できます。
+        </p>
+
+        <div id="passcodeBox" class="field hidden">
+          <label for="inputCreatePass">合言葉（4〜16文字）</label>
+          <div class="input-row">
+            <input id="inputCreatePass" type="text" maxlength="16" placeholder="例: 4829 や りんご" />
+            <button id="btnRandPass" class="btn btn-secondary btn-sm" type="button">🎲 自動</button>
+          </div>
+        </div>
+
+        <button id="btnCreateRoom" class="btn btn-primary" type="button">🏠 部屋を作って待つ</button>
+      </section>
+
+      <!-- Offline CPU Practice Card -->
+      <section class="card">
+        <div class="card-title">
+          <span>🤖 すぐ試せる練習モード</span>
+          <span class="badge badge-cpu">オフラインOK</span>
+        </div>
+        <p class="help-text" style="margin-bottom: 10px;">
+          Firebase設定前でも、CPU相手に対戦画面・効果音・あいこ自動リトライの動作を試せます。
+        </p>
+        <button id="btnStartCpu" class="btn btn-secondary" type="button">CPUと練習対戦する</button>
+      </section>
+    </main>
+
+    <!-- VIEW 2: WAITING ROOM -->
+    <main id="viewWaiting" class="view">
+      <section class="card waiting-box">
+        <div class="pulse-ring" aria-hidden="true">📡</div>
+        <div>
+          <span id="waitBadge" class="badge badge-public">🔓 合言葉なし（公開部屋）</span>
+        </div>
+        <div style="font-size: 18px; font-weight: 800;">対戦相手を待っています...</div>
+        <p id="waitDesc" class="help-text">
+          ロビーの公開一覧に表示中です。招待URLを送ることもできます。
+        </p>
+
+        <div class="code-display">
+          <div id="waitCodeLabel" class="code-label">ルームID</div>
+          <div id="waitCodeValue" class="code-value">----</div>
+        </div>
+
+        <div class="share-row">
+          <button id="btnCopyUrl" class="btn btn-secondary" type="button">📋 URLコピー</button>
+          <button id="btnShareUrl" class="btn btn-primary" type="button">📤 LINE等で共有</button>
+        </div>
+
+        <button id="btnCancelWait" class="btn btn-danger" type="button">部屋を閉じて戻る</button>
+      </section>
+    </main>
+
+    <!-- VIEW 3: BATTLE ARENA -->
+    <main id="viewBattle" class="view">
+      <div class="arena">
+        <!-- Opponent -->
+        <section class="player-panel">
+          <div class="player-header">
+            <div class="player-name">
+              <span id="oppName">対戦相手</span>
+              <span id="battleRoomBadge" class="badge badge-public">公開</span>
+            </div>
+            <div class="score-pill">勝ち: <span id="oppWins">0</span></div>
+          </div>
+          <div id="oppStage" class="hand-stage">
+            <div id="oppEmoji" class="hand-emoji">🤔</div>
+            <div id="oppCaption" class="hand-caption">相手が考えています...</div>
+          </div>
+        </section>
+
+        <!-- Center Status -->
+        <section class="center-banner">
+          <div id="roundTag" class="round-tag">ROUND 1</div>
+          <div id="resultText" class="result-text">手を選んでください</div>
+          <div id="resultSub" class="result-sub">両者が選ぶと一斉に公開されます</div>
+        </section>
+
+        <!-- Self -->
+        <section class="player-panel">
+          <div class="player-header">
+            <div class="player-name">
+              <span id="myName">あなた</span>
+              <span id="myStreakBadge" class="badge badge-private hidden">🔥 0連勝</span>
+            </div>
+            <div class="score-pill">勝ち: <span id="myWins">0</span></div>
+          </div>
+
+          <div class="hand-buttons">
+            <button id="btnRock" class="hand-btn rock" type="button" data-hand="rock">
+              <span class="emoji">✊</span>
+              <span class="label">グー</span>
+            </button>
+            <button id="btnScissors" class="hand-btn scissors" type="button" data-hand="scissors">
+              <span class="emoji">✌️</span>
+              <span class="label">チョキ</span>
+            </button>
+            <button id="btnPaper" class="hand-btn paper" type="button" data-hand="paper">
+              <span class="emoji">🖐️</span>
+              <span class="label">パー</span>
+            </button>
+          </div>
+
+          <div class="battle-footer">
+            <button id="btnRematch" class="btn btn-primary hidden" type="button">🔄 もう一戦！</button>
+            <button id="btnLeaveBattle" class="btn btn-secondary" type="button">退出</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Firebase Config Modal -->
+  <div id="configModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="configModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="configModalTitle" class="modal-title">⚙️ Firebase 接続設定</h2>
+        <button id="btnCloseModal" class="icon-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <p class="help-text">
+        GitHub Pagesで全員に公開する場合は、このHTMLファイルの先頭にある <code>FIREBASE_CONFIG</code> を書き換えて保存してください。<br />
+        この画面からJSONを貼って一時テストすることもできます（端末のlocalStorageに保存）。
+      </p>
+      <div class="field">
+        <label for="inputConfigJson">firebaseConfig（JSON または JSオブジェクト形式）</label>
+        <textarea id="inputConfigJson" rows="6" placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "xxxx.firebaseapp.com",
+  "databaseURL": "https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app",
+  "projectId": "xxxx"
+}'></textarea>
+      </div>
+      <div class="share-row">
+        <button id="btnSaveConfig" class="btn btn-primary" type="button">保存して接続</button>
+        <button id="btnResetConfig" class="btn btn-danger" type="button">設定をクリア</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    /**
+     * =========================================================================
+     * ★ ここを自分の Firebase Console の firebaseConfig に書き換えてください ★
+     * =========================================================================
+     * Firebase Console → プロジェクトの設定 → マイアプリ(Web) からコピーできます。
+     * databaseURL が含まれていることを必ず確認してください。
+     */
+    const DEFAULT_FIREBASE_CONFIG =  {
+  apiKey: "AIzaSyDIsJs2UxiPXxyQ6KxOIaOReSOb3xDbuyc",
+  authDomain: "onlinejanken-fb203.firebaseapp.com",
+  databaseURL: "https://onlinejanken-fb203-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "onlinejanken-fb203",
+  storageBucket: "onlinejanken-fb203.firebasestorage.app",
+  messagingSenderId: "215631188917",
+  appId: "1:215631188917:web:edec1d8b897ebb8e0abffc",
+  measurementId: "G-02MR1W4CRH"
+};
+
+    const FIREBASE_SDK_VER = "10.14.1";
+    const ROOM_TTL_MS = 60 * 60 * 1000; // 1時間経過した部屋は一覧から除外
+
+    // =========================================================================
+    // Audio (Web Audio API - iOS Safari unlock on first tap)
+    // =========================================================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function unlockAudio() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      } catch (_) {}
+    }
+
+    function playTone(freq, duration = 0.1, type = "sine", vol = 0.12, delay = 0) {
+      if (!soundEnabled) return;
+      unlockAudio();
+      if (!audioCtx) return;
+      try {
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (_) {}
+    }
+
+    const SFX = {
+      tap: () => playTone(520, 0.06, "triangle", 0.1),
+      select: () => {
+        playTone(660, 0.07, "triangle", 0.11, 0);
+        playTone(880, 0.09, "triangle", 0.11, 0.06);
+      },
+      match: () => {
+        playTone(523, 0.08, "sine", 0.12, 0);
+        playTone(659, 0.08, "sine", 0.12, 0.09);
+        playTone(784, 0.14, "sine", 0.13, 0.18);
+      },
+      win: () => {
+        playTone(523, 0.09, "triangle", 0.14, 0);
+        playTone(659, 0.09, "triangle", 0.14, 0.09);
+        playTone(784, 0.09, "triangle", 0.14, 0.18);
+        playTone(1046, 0.24, "triangle", 0.15, 0.27);
+      },
+      lose: () => {
+        playTone(392, 0.13, "sawtooth", 0.08, 0);
+        playTone(311, 0.25, "sawtooth", 0.08, 0.13);
+      },
+      draw: () => {
+        playTone(440, 0.09, "sine", 0.11, 0);
+        playTone(440, 0.12, "sine", 0.11, 0.12);
+      }
+    };
+
+    // =========================================================================
+    // Helpers & Storage
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+
+    const HANDS = {
+      rock: { emoji: "✊", label: "グー" },
+      scissors: { emoji: "✌️", label: "チョキ" },
+      paper: { emoji: "🖐️", label: "パー" }
+    };
+
+    function safeStorageGet(key) {
+      try { return localStorage.getItem(key); } catch (_) { return null; }
+    }
+
+    function safeStorageSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (_) {}
+    }
+
+    function safeStorageRemove(key) {
+      try { localStorage.removeItem(key); } catch (_) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function randomDigits(len = 4) {
+      let s = "";
+      for (let i = 0; i < len; i++) s += Math.floor(Math.random() * 10);
+      return s;
+    }
+
+    function judge(myHand, oppHand) {
+      if (myHand === oppHand) return "draw";
+      if (
+        (myHand === "rock" && oppHand === "scissors") ||
+        (myHand === "scissors" && oppHand === "paper") ||
+        (myHand === "paper" && oppHand === "rock")
+      ) {
+        return "win";
+      }
+      return "lose";
+    }
+
+    function getMyName() {
+      const v = $("inputName").value.trim();
+      return v || "プレイヤー";
+    }
+
+    function parseConfigInput(raw) {
+      const norm = raw
+        .trim()
+        .replace(/[\u201C\u201D]/g, '"')
+        .replace(/[\u2018\u2019]/g, "'");
+      if (!norm) return null;
+      // まず純JSONとして試行
+      try {
+        const parsed = JSON.parse(norm);
+        if (parsed && typeof parsed === "object") return parsed;
+      } catch (_) {}
+      // JSオブジェクト記法や前後テキスト付きでも安全に抽出（https:// を壊さない）
+      const keys = [
+        "apiKey",
+        "authDomain",
+        "databaseURL",
+        "projectId",
+        "storageBucket",
+        "messagingSenderId",
+        "appId",
+        "measurementId"
+      ];
+      const extracted = {};
+      keys.forEach((k) => {
+        const re = new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`);
+        const m = norm.match(re);
+        if (m && m[1]) extracted[k] = m[1].trim();
+      });
+      if (extracted.apiKey && extracted.databaseURL) return extracted;
+      return null;
+    }
+
+    function isValidConfig(cfg) {
+      return Boolean(
+        cfg &&
+        cfg.apiKey &&
+        cfg.databaseURL &&
+        !String(cfg.apiKey).includes("YOUR_") &&
+        !String(cfg.databaseURL).includes("YOUR_")
+      );
+    }
+
+    function getActiveConfig() {
+      const saved = safeStorageGet("janken_firebase_config");
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (isValidConfig(parsed)) return parsed;
+        } catch (_) {}
+      }
+      if (isValidConfig(DEFAULT_FIREBASE_CONFIG)) return DEFAULT_FIREBASE_CONFIG;
+      return null;
+    }
+
+    // =========================================================================
+    // App State
+    // =========================================================================
+    const state = {
+      mode: "online", // "online" | "cpu"
+      isPrivateCreate: false,
+      fb: null, // { app, db, auth, modDb, modAuth }
+      uid: "local_" + randomDigits(6),
+      connected: false,
+
+      // Online room state
+      roomId: null,
+      role: null, // "host" | "guest"
+      roomUnsub: null,
+      lobbyUnsub: null,
+      publicRooms: [],
+      lastResolvedRound: 0,
+      drawResetTimer: null,
+      revealTimer: null,
+
+      // CPU mode state
+      cpu: {
+        round: 1,
+        myWins: 0,
+        oppWins: 0,
+        streak: 0,
+        myHand: "",
+        oppHand: "",
+        resolved: false
+      }
+    };
+
+    // =========================================================================
+    // View Switching
+    // =========================================================================
+    function showView(name) {
+      $("viewLobby").classList.toggle("active", name === "lobby");
+      $("viewWaiting").classList.toggle("active", name === "waiting");
+      $("viewBattle").classList.toggle("active", name === "battle");
+    }
+
+    function setConnectionUI(status, text) {
+      const dot = $("connDot");
+      dot.className = "dot " + status;
+      $("connLabel").textContent = text;
+    }
+
+    // =========================================================================
+    // Firebase Initialization (Dynamic ESM import)
+    // =========================================================================
+    async function initFirebase(cfg) {
+      if (!isValidConfig(cfg)) {
+        state.connected = false;
+        setConnectionUI("demo", "オフライン練習モード（Firebase未設定）");
+        renderPublicRooms();
+        return false;
+      }
+
+      setConnectionUI("demo", "Firebaseへ接続中...");
+      try {
+        const [modApp, modDb, modAuth] = await Promise.all([
+          import(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}/firebase-app.js`),
+          import(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}/firebase-database.js`),
+          import(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}/firebase-auth.js`)
+        ]);
+
+        const appName = "janken_" + Date.now();
+        const app = modApp.initializeApp(cfg, appName);
+        const db = modDb.getDatabase(app);
+        const auth = modAuth.getAuth(app);
+
+        // 匿名認証を試行（未有効のテストモードでもそのまま続行）
+        try {
+          const cred = await modAuth.signInAnonymously(auth);
+          if (cred && cred.user && cred.user.uid) {
+            state.uid = cred.user.uid;
+          }
+        } catch (_) {
+          // 匿名認証がコンソール側でオフの場合はローカルUIDで継続
+        }
+
+        state.fb = { app, db, auth, modDb, modAuth };
+        state.connected = true;
+        setConnectionUI("online", "オンライン接続済み");
+        subscribeLobby();
+        handleUrlInvite();
+        return true;
+      } catch (err) {
+        console.error(err);
+        state.connected = false;
+        setConnectionUI("error", "Firebase接続エラー（設定を確認）");
+        showToast("Firebaseに接続できませんでした");
+        return false;
+      }
+    }
+
+    // =========================================================================
+    // Lobby Subscription (Public Rooms)
+    // =========================================================================
+    function subscribeLobby() {
+      if (!state.fb) return;
+      if (state.lobbyUnsub) {
+        state.lobbyUnsub();
+        state.lobbyUnsub = null;
+      }
+
+      const { db, modDb } = state.fb;
+      const roomsRef = modDb.ref(db, "rooms");
+      state.lobbyUnsub = modDb.onValue(roomsRef, (snap) => {
+        const val = snap.val() || {};
+        const now = Date.now();
+        const list = [];
+
+        Object.entries(val).forEach(([id, room]) => {
+          if (!room || room.status !== "waiting") return;
+          if (room.updatedAt && now - room.updatedAt > ROOM_TTL_MS) return;
+          if (room.isPrivate) return; // 合言葉なし（公開部屋）のみ一覧表示
+          list.push({
+            id,
+            roomId: room.roomId || id,
+            hostName: (room.host && room.host.name) || "プレイヤー",
+            createdAt: room.createdAt || now
+          });
+        });
+
+        list.sort((a, b) => b.createdAt - a.createdAt);
+        state.publicRooms = list;
+        renderPublicRooms();
+      });
+    }
+
+    function renderPublicRooms() {
+      const container = $("publicRoomList");
+      if (!state.connected) {
+        container.innerHTML = `<div class="empty-note">Firebaseを設定すると、公開中の部屋がここにリアルタイム表示されます。</div>`;
+        return;
+      }
+      if (state.publicRooms.length === 0) {
+        container.innerHTML = `<div class="empty-note">現在待機中の公開部屋はありません。<br />「⚡ クイック対戦」または「部屋を作る」で募集できます！</div>`;
+        return;
+      }
+
+      container.innerHTML = "";
+      state.publicRooms.forEach((r) => {
+        const item = document.createElement("div");
+        item.className = "room-item";
+
+        const meta = document.createElement("div");
+        meta.className = "room-meta";
+
+        const hostEl = document.createElement("div");
+        hostEl.className = "room-host";
+        hostEl.textContent = r.hostName;
+
+        const subEl = document.createElement("div");
+        subEl.className = "room-sub";
+        subEl.textContent = `公開部屋 #${r.roomId} ・ 対戦相手を募集中`;
+
+        meta.appendChild(hostEl);
+        meta.appendChild(subEl);
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-primary btn-sm";
+        btn.textContent = "参加する";
+        btn.addEventListener("click", () => {
+          unlockAudio();
+          SFX.tap();
+          joinRoomById(r.id);
+        });
+
+        item.appendChild(meta);
+        item.appendChild(btn);
+        container.appendChild(item);
+      });
+    }
+
+    // =========================================================================
+    // Create / Join / Quick Match (Online)
+    // =========================================================================
+    async function createRoom({ isPrivate, passcode }) {
+      if (!state.connected || !state.fb) {
+        showToast("先にFirebase設定を行ってください（またはCPU練習をお試しください）");
+        openConfigModal();
+        return;
+      }
+
+      const { db, modDb } = state.fb;
+      const roomId = randomDigits(4);
+      const roomKey = "room_" + roomId;
+      const cleanPass = isPrivate ? passcode.trim() : "";
+
+      if (isPrivate && cleanPass.length < 1) {
+        showToast("合言葉を入力してください");
+        return;
+      }
+
+      const now = Date.now();
+      const myName = getMyName();
+      safeStorageSet("janken_name", myName);
+
+      const roomData = {
+        roomId,
+        isPrivate: Boolean(isPrivate),
+        passcode: cleanPass,
+        status: "waiting",
+        round: 1,
+        host: {
+          uid: state.uid,
+          name: myName,
+          hand: "",
+          ready: false,
+          wins: 0,
+          streak: 0,
+          online: true
+        },
+        guest: {
+          uid: "",
+          name: "",
+          hand: "",
+          ready: false,
+          wins: 0,
+          streak: 0,
+          online: false
+        },
+        createdAt: now,
+        updatedAt: now
+      };
+
+      try {
+        const roomRef = modDb.ref(db, `rooms/${roomKey}`);
+        await modDb.set(roomRef, roomData);
+        modDb.onDisconnect(roomRef).remove();
+
+        state.mode = "online";
+        state.roomId = roomKey;
+        state.role = "host";
+        state.lastResolvedRound = 0;
+
+        // Waiting UI 更新
+        if (isPrivate) {
+          $("waitBadge").className = "badge badge-private";
+          $("waitBadge").textContent = "🔒 合言葉あり（限定部屋）";
+          $("waitDesc").textContent = "合言葉または招待URLを相手に教えて参加してもらってください。";
+          $("waitCodeLabel").textContent = "合言葉";
+          $("waitCodeValue").textContent = cleanPass;
+        } else {
+          $("waitBadge").className = "badge badge-public";
+          $("waitBadge").textContent = "🔓 合言葉なし（公開部屋）";
+          $("waitDesc").textContent = "ロビーの公開一覧に表示中です。招待URLを送ることもできます。";
+          $("waitCodeLabel").textContent = "ルームID";
+          $("waitCodeValue").textContent = roomId;
+        }
+
+        showView("waiting");
+        subscribeRoom(roomKey);
+      } catch (err) {
+        console.error(err);
+        showToast("部屋の作成に失敗しました");
+      }
+    }
+
+    async function joinRoomById(roomKey, expectedPass = null) {
+      if (!state.connected || !state.fb) {
+        showToast("先にFirebase設定を行ってください");
+        openConfigModal();
+        return;
+      }
+
+      const { db, modDb } = state.fb;
+      const myName = getMyName();
+      safeStorageSet("janken_name", myName);
+
+      try {
+        const roomRef = modDb.ref(db, `rooms/${roomKey}`);
+        const snap = await modDb.get(roomRef);
+        if (!snap.exists()) {
+          showToast("その部屋は見つかりませんでした");
+          return;
+        }
+        const room = snap.val();
+        if (room.status !== "waiting") {
+          showToast("すでに他の人が対戦中です");
+          return;
+        }
+        if (room.isPrivate && expectedPass !== null && room.passcode !== expectedPass) {
+          showToast("合言葉が一致しません");
+          return;
+        }
+
+        const updates = {
+          status: "playing",
+          updatedAt: Date.now(),
+          "guest/uid": state.uid,
+          "guest/name": myName,
+          "guest/hand": "",
+          "guest/ready": false,
+          "guest/wins": 0,
+          "guest/streak": 0,
+          "guest/online": true
+        };
+        await modDb.update(roomRef, updates);
+        modDb.onDisconnect(modDb.ref(db, `rooms/${roomKey}/guest/online`)).set(false);
+
+        state.mode = "online";
+        state.roomId = roomKey;
+        state.role = "guest";
+        state.lastResolvedRound = 0;
+
+        SFX.match();
+        showView("battle");
+        subscribeRoom(roomKey);
+      } catch (err) {
+        console.error(err);
+        showToast("部屋への参加に失敗しました");
+      }
+    }
+
+    async function joinByPasscodeOrId(inputVal) {
+      if (!state.connected || !state.fb) {
+        showToast("先にFirebase設定を行ってください");
+        openConfigModal();
+        return;
+      }
+      const query = inputVal.trim();
+      if (!query) {
+        showToast("合言葉または4桁IDを入力してください");
+        return;
+      }
+
+      const { db, modDb } = state.fb;
+      try {
+        const snap = await modDb.get(modDb.ref(db, "rooms"));
+        const val = snap.val() || {};
+        const now = Date.now();
+
+        let matchedKey = null;
+        let matchedPass = null;
+        Object.entries(val).forEach(([key, room]) => {
+          if (matchedKey || !room || room.status !== "waiting") return;
+          if (room.updatedAt && now - room.updatedAt > ROOM_TTL_MS) return;
+          if (room.isPrivate && room.passcode === query) {
+            matchedKey = key;
+            matchedPass = query;
+          } else if (!room.isPrivate && (room.roomId === query || key === query)) {
+            matchedKey = key;
+          }
+        });
+
+        if (!matchedKey) {
+          showToast("一致する待機中の部屋が見つかりません");
+          return;
+        }
+        await joinRoomById(matchedKey, matchedPass);
+      } catch (err) {
+        console.error(err);
+        showToast("部屋の検索に失敗しました");
+      }
+    }
+
+    async function quickMatch() {
+      if (!state.connected || !state.fb) {
+        showToast("Firebase未設定のためCPU練習モードを開始します");
+        startCpuBattle();
+        return;
+      }
+      if (state.publicRooms.length > 0) {
+        await joinRoomById(state.publicRooms[0].id);
+      } else {
+        await createRoom({ isPrivate: false, passcode: "" });
+        showToast("待機中の部屋がなかったため公開部屋を作成しました");
+      }
+    }
+
+    // =========================================================================
+    // Online Room Real-time Sync
+    // =========================================================================
+    function subscribeRoom(roomKey) {
+      if (!state.fb) return;
+      if (state.roomUnsub) {
+        state.roomUnsub();
+        state.roomUnsub = null;
+      }
+
+      const { db, modDb } = state.fb;
+      const roomRef = modDb.ref(db, `rooms/${roomKey}`);
+
+      state.roomUnsub = modDb.onValue(roomRef, (snap) => {
+        if (!snap.exists()) {
+          clearTimers();
+          if (state.roomId) {
+            showToast("相手が部屋を閉じました");
+            cleanupRoomLocal();
+            showView("lobby");
+          }
+          return;
+        }
+
+        const room = snap.val();
+        if (room.status === "waiting") {
+          showView("waiting");
+          return;
+        }
+
+        // ホストが待っていた状態から対戦へ遷移
+        if (!$("viewBattle").classList.contains("active")) {
+          SFX.match();
+          showView("battle");
+        }
+
+        const myKey = state.role;
+        const oppKey = state.role === "host" ? "guest" : "host";
+        const me = room[myKey] || {};
+        const opp = room[oppKey] || {};
+
+        // 相手切断検知
+        if (opp.online === false) {
+          renderBattleDisconnect(me, opp, room);
+          return;
+        }
+
+        // 基本UI更新
+        $("myName").textContent = me.name || "あなた";
+        $("oppName").textContent = opp.name || "対戦相手";
+        $("myWins").textContent = String(me.wins || 0);
+        $("oppWins").textContent = String(opp.wins || 0);
+        $("roundTag").textContent = `ROUND ${room.round || 1}`;
+
+        if (room.isPrivate) {
+          $("battleRoomBadge").className = "badge badge-private";
+          $("battleRoomBadge").textContent = "🔒 合言葉";
+        } else {
+          $("battleRoomBadge").className = "badge badge-public";
+          $("battleRoomBadge").textContent = "🔓 公開";
+        }
+
+        updateStreakBadge(me.streak || 0);
+
+        const myHand = me.hand || "";
+        const oppHand = opp.hand || "";
+
+        // 自分のボタン選択状態
+        setHandButtonsState(myHand, Boolean(myHand));
+
+        // まだ両者揃っていない場合
+        if (!myHand || !oppHand) {
+          $("btnRematch").classList.add("hidden");
+          $("oppStage").className = oppHand ? "hand-stage ready" : "hand-stage";
+          $("oppEmoji").textContent = oppHand ? "🔒" : "🤔";
+          $("oppCaption").textContent = oppHand ? "相手は選択済み！" : "相手が考えています...";
+          $("resultText").className = "result-text";
+          $("resultText").textContent = myHand ? "相手の選択を待っています..." : "じゃんけん...";
+          $("resultSub").textContent = myHand
+            ? `あなたは ${HANDS[myHand].emoji} ${HANDS[myHand].label} を選択済み`
+            : "グー・チョキ・パーから選んでください";
+          return;
+        }
+
+        // 両者の手が揃った！
+        const outcome = judge(myHand, oppHand);
+        const oppInfo = HANDS[oppHand];
+
+        $("oppStage").className =
+          "hand-stage " + (outcome === "win" ? "lose" : outcome === "lose" ? "win" : "");
+        $("oppEmoji").textContent = oppInfo.emoji;
+        $("oppEmoji").classList.remove("pop");
+        void $("oppEmoji").offsetWidth;
+        $("oppEmoji").classList.add("pop");
+        $("oppCaption").textContent = `${opp.name || "相手"} は ${oppInfo.label}！`;
+
+        if (outcome === "win") {
+          $("resultText").className = "result-text win";
+          $("resultText").textContent = "🎉 あなたの勝ち！";
+        } else if (outcome === "lose") {
+          $("resultText").className = "result-text lose";
+          $("resultText").textContent = "💥 あなたの負け...";
+        } else {
+          $("resultText").className = "result-text draw";
+          $("resultText").textContent = "🤝 あいこ！";
+        }
+
+        // ラウンドごとの初回決着処理
+        const curRound = room.round || 1;
+        if (state.lastResolvedRound !== curRound) {
+          state.lastResolvedRound = curRound;
+          if (outcome === "win") SFX.win();
+          else if (outcome === "lose") SFX.lose();
+          else SFX.draw();
+
+          // ホストが代表してスコア更新・あいこ自動リセットを実行
+          if (state.role === "host") {
+            const hostOutcome = judge(room.host.hand, room.guest.hand);
+            if (hostOutcome === "win") {
+              modDb.update(roomRef, {
+                "host/wins": (room.host.wins || 0) + 1,
+                "host/streak": (room.host.streak || 0) + 1,
+                "guest/streak": 0,
+                updatedAt: Date.now()
+              });
+            } else if (hostOutcome === "lose") {
+              modDb.update(roomRef, {
+                "guest/wins": (room.guest.wins || 0) + 1,
+                "guest/streak": (room.guest.streak || 0) + 1,
+                "host/streak": 0,
+                updatedAt: Date.now()
+              });
+            } else {
+              // あいこ：1.6秒後に自動リセット
+              clearTimers();
+              state.drawResetTimer = setTimeout(() => {
+                modDb.update(roomRef, {
+                  round: curRound + 1,
+                  "host/hand": "",
+                  "guest/hand": "",
+                  "host/ready": false,
+                  "guest/ready": false,
+                  updatedAt: Date.now()
+                });
+              }, 1600);
+            }
+          }
+        }
+
+        // 再戦ボタン制御
+        if (outcome === "draw") {
+          $("resultSub").textContent = "あいこでショ！ もう一度選び直します...";
+          $("btnRematch").classList.add("hidden");
+        } else {
+          const myReady = Boolean(me.ready);
+          const oppReady = Boolean(opp.ready);
+          $("btnRematch").classList.remove("hidden");
+          $("btnRematch").disabled = myReady;
+          $("btnRematch").textContent = myReady ? "⏳ 相手のOK待ち..." : "🔄 もう一戦！";
+
+          if (myReady && !oppReady) {
+            $("resultSub").textContent = "相手が「もう一戦！」を押すと次が始まります";
+          } else if (!myReady && oppReady) {
+            $("resultSub").textContent = "相手が再戦を希望しています！";
+          } else {
+            $("resultSub").textContent = "「もう一戦！」で次の勝負へ進めます";
+          }
+
+          // 両者readyでホストがリセット
+          if (myReady && oppReady && state.role === "host") {
+            modDb.update(roomRef, {
+              round: curRound + 1,
+              "host/hand": "",
+              "guest/hand": "",
+              "host/ready": false,
+              "guest/ready": false,
+              updatedAt: Date.now()
+            });
+          }
+        }
+      });
+    }
+
+    function renderBattleDisconnect(me, opp) {
+      $("oppStage").className = "hand-stage";
+      $("oppEmoji").textContent = "👋";
+      $("oppCaption").textContent = `${opp.name || "相手"} が退出しました`;
+      $("resultText").className = "result-text";
+      $("resultText").textContent = "相手が退出しました";
+      $("resultSub").textContent = "「退出」を押してロビーへ戻ってください";
+      $("btnRematch").classList.add("hidden");
+      setHandButtonsState("", true);
+    }
+
+    async function selectOnlineHand(hand) {
+      if (!state.fb || !state.roomId || !state.role) return;
+      const { db, modDb } = state.fb;
+      const roomRef = modDb.ref(db, `rooms/${state.roomId}`);
+      try {
+        await modDb.update(roomRef, {
+          [`${state.role}/hand`]: hand,
+          updatedAt: Date.now()
+        });
+      } catch (err) {
+        console.error(err);
+        showToast("手の送信に失敗しました");
+      }
+    }
+
+    async function requestOnlineRematch() {
+      if (!state.fb || !state.roomId || !state.role) return;
+      const { db, modDb } = state.fb;
+      const roomRef = modDb.ref(db, `rooms/${state.roomId}`);
+      try {
+        await modDb.update(roomRef, {
+          [`${state.role}/ready`]: true,
+          updatedAt: Date.now()
+        });
+      } catch (err) {
+        console.error(err);
+        showToast("再戦リクエストに失敗しました");
+      }
+    }
+
+    async function leaveOnlineRoom() {
+      clearTimers();
+      if (state.fb && state.roomId) {
+        const { db, modDb } = state.fb;
+        try {
+          if (state.role === "host") {
+            await modDb.remove(modDb.ref(db, `rooms/${state.roomId}`));
+          } else if (state.role === "guest") {
+            await modDb.update(modDb.ref(db, `rooms/${state.roomId}`), {
+              "guest/online": false,
+              updatedAt: Date.now()
+            });
+          }
+        } catch (_) {}
+      }
+      cleanupRoomLocal();
+      showView("lobby");
+    }
+
+    function cleanupRoomLocal() {
+      if (state.roomUnsub) {
+        state.roomUnsub();
+        state.roomUnsub = null;
+      }
+      state.roomId = null;
+      state.role = null;
+      state.lastResolvedRound = 0;
+    }
+
+    function clearTimers() {
+      if (state.drawResetTimer) {
+        clearTimeout(state.drawResetTimer);
+        state.drawResetTimer = null;
+      }
+      if (state.revealTimer) {
+        clearTimeout(state.revealTimer);
+        state.revealTimer = null;
+      }
+    }
+
+    // =========================================================================
+    // CPU Practice Mode
+    // =========================================================================
+    function startCpuBattle() {
+      clearTimers();
+      state.mode = "cpu";
+      state.cpu = {
+        round: 1,
+        myWins: 0,
+        oppWins: 0,
+        streak: 0,
+        myHand: "",
+        oppHand: "",
+        resolved: false
+      };
+
+      const myName = getMyName();
+      safeStorageSet("janken_name", myName);
+
+      $("myName").textContent = myName;
+      $("oppName").textContent = "CPU（練習相手）";
+      $("battleRoomBadge").className = "badge badge-cpu";
+      $("battleRoomBadge").textContent = "🤖 CPU練習";
+
+      SFX.match();
+      renderCpuBattle();
+      showView("battle");
+    }
+
+    function renderCpuBattle() {
+      const c = state.cpu;
+      $("myWins").textContent = String(c.myWins);
+      $("oppWins").textContent = String(c.oppWins);
+      $("roundTag").textContent = `ROUND ${c.round}`;
+      updateStreakBadge(c.streak);
+      setHandButtonsState(c.myHand, Boolean(c.myHand));
+
+      if (!c.resolved) {
+        $("btnRematch").classList.add("hidden");
+        $("oppStage").className = "hand-stage";
+        $("oppEmoji").textContent = "🤖";
+        $("oppCaption").textContent = "CPUが構えています...";
+        $("resultText").className = "result-text";
+        $("resultText").textContent = "じゃんけん...";
+        $("resultSub").textContent = "グー・チョキ・パーから選んでください";
+        return;
+      }
+
+      const outcome = judge(c.myHand, c.oppHand);
+      const oppInfo = HANDS[c.oppHand];
+      $("oppStage").className =
+        "hand-stage " + (outcome === "win" ? "lose" : outcome === "lose" ? "win" : "");
+      $("oppEmoji").textContent = oppInfo.emoji;
+      $("oppEmoji").classList.remove("pop");
+      void $("oppEmoji").offsetWidth;
+      $("oppEmoji").classList.add("pop");
+      $("oppCaption").textContent = `CPU は ${oppInfo.label}！`;
+
+      if (outcome === "win") {
+        $("resultText").className = "result-text win";
+        $("resultText").textContent = "🎉 あなたの勝ち！";
+        $("resultSub").textContent = "「もう一戦！」で次の勝負へ進めます";
+        $("btnRematch").classList.remove("hidden");
+        $("btnRematch").disabled = false;
+        $("btnRematch").textContent = "🔄 もう一戦！";
+      } else if (outcome === "lose") {
+        $("resultText").className = "result-text lose";
+        $("resultText").textContent = "💥 あなたの負け...";
+        $("resultSub").textContent = "「もう一戦！」でリベンジ！";
+        $("btnRematch").classList.remove("hidden");
+        $("btnRematch").disabled = false;
+        $("btnRematch").textContent = "🔄 もう一戦！";
+      } else {
+        $("resultText").className = "result-text draw";
+        $("resultText").textContent = "🤝 あいこ！";
+        $("resultSub").textContent = "あいこでショ！ もう一度選び直します...";
+        $("btnRematch").classList.add("hidden");
+      }
+    }
+
+    function selectCpuHand(hand) {
+      if (state.cpu.myHand) return;
+      state.cpu.myHand = hand;
+      setHandButtonsState(hand, true);
+
+      $("oppStage").className = "hand-stage ready";
+      $("oppEmoji").textContent = "🔒";
+      $("oppCaption").textContent = "CPUも選択済み！";
+      $("resultText").className = "result-text";
+      $("resultText").textContent = "ぽん！";
+
+      clearTimers();
+      state.revealTimer = setTimeout(() => {
+        const pool = ["rock", "scissors", "paper"];
+        const oppHand = pool[Math.floor(Math.random() * 3)];
+        state.cpu.oppHand = oppHand;
+        state.cpu.resolved = true;
+
+        const outcome = judge(hand, oppHand);
+        if (outcome === "win") {
+          state.cpu.myWins += 1;
+          state.cpu.streak += 1;
+          SFX.win();
+        } else if (outcome === "lose") {
+          state.cpu.oppWins += 1;
+          state.cpu.streak = 0;
+          SFX.lose();
+        } else {
+          SFX.draw();
+          state.drawResetTimer = setTimeout(() => {
+            state.cpu.round += 1;
+            state.cpu.myHand = "";
+            state.cpu.oppHand = "";
+            state.cpu.resolved = false;
+            renderCpuBattle();
+          }, 1500);
+        }
+        renderCpuBattle();
+      }, 380);
+    }
+
+    function nextCpuRound() {
+      clearTimers();
+      state.cpu.round += 1;
+      state.cpu.myHand = "";
+      state.cpu.oppHand = "";
+      state.cpu.resolved = false;
+      renderCpuBattle();
+    }
+
+    // =========================================================================
+    // Shared UI Helpers
+    // =========================================================================
+    function setHandButtonsState(selectedHand, disabled) {
+      ["rock", "scissors", "paper"].forEach((h) => {
+        const btn = $("btn" + h.charAt(0).toUpperCase() + h.slice(1));
+        btn.disabled = disabled;
+        btn.classList.toggle("selected", selectedHand === h);
+      });
+    }
+
+    function updateStreakBadge(streak) {
+      const badge = $("myStreakBadge");
+      if (streak >= 2) {
+        badge.textContent = `🔥 ${streak}連勝`;
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    function buildInviteUrl() {
+      const base = window.location.origin + window.location.pathname;
+      const code = $("waitCodeValue").textContent.trim();
+      if ($("waitBadge").classList.contains("badge-private")) {
+        return `${base}?code=${encodeURIComponent(code)}`;
+      }
+      return `${base}?room=${encodeURIComponent(code)}`;
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast("招待URLをコピーしました！"),
+          () => fallbackCopy(text)
+        );
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("招待URLをコピーしました！");
+      } catch (_) {
+        showToast("コピーできませんでした");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function handleUrlInvite() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get("code");
+        const room = params.get("room");
+        if (code) {
+          $("inputJoinPass").value = code;
+          showToast(`招待合言葉「${code}」を読み込みました`);
+          joinByPasscodeOrId(code);
+        } else if (room) {
+          $("inputJoinPass").value = room;
+          showToast(`招待ルーム「${room}」を読み込みました`);
+          joinByPasscodeOrId(room);
+        }
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // Config Modal
+    // =========================================================================
+    function openConfigModal() {
+      const saved = safeStorageGet("janken_firebase_config");
+      if (saved) {
+        $("inputConfigJson").value = saved;
+      } else if (isValidConfig(DEFAULT_FIREBASE_CONFIG)) {
+        $("inputConfigJson").value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+      }
+      $("configModal").classList.add("open");
+    }
+
+    function closeConfigModal() {
+      $("configModal").classList.remove("open");
+    }
+
+    // =========================================================================
+    // Event Listeners
+    // =========================================================================
+    function bindEvents() {
+      // Sound toggle
+      $("btnSound").addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        $("btnSound").textContent = soundEnabled ? "🔊" : "🔇";
+        if (soundEnabled) {
+          unlockAudio();
+          SFX.tap();
+        }
+      });
+
+      // Config modal
+      $("btnConfig").addEventListener("click", () => { unlockAudio(); SFX.tap(); openConfigModal(); });
+      $("btnOpenConfigInline").addEventListener("click", () => { unlockAudio(); SFX.tap(); openConfigModal(); });
+      $("btnCloseModal").addEventListener("click", closeConfigModal);
+      $("configModal").addEventListener("click", (e) => {
+        if (e.target === $("configModal")) closeConfigModal();
+      });
+
+      $("btnSaveConfig").addEventListener("click", async () => {
+        unlockAudio();
+        const parsed = parseConfigInput($("inputConfigJson").value);
+        if (!isValidConfig(parsed)) {
+          showToast("apiKey と databaseURL を含む有効な設定を入力してください");
+          return;
+        }
+        safeStorageSet("janken_firebase_config", JSON.stringify(parsed, null, 2));
+        closeConfigModal();
+        const ok = await initFirebase(parsed);
+        if (ok) showToast("Firebaseに接続しました！");
+      });
+
+      $("btnResetConfig").addEventListener("click", () => {
+        safeStorageRemove("janken_firebase_config");
+        $("inputConfigJson").value = "";
+        closeConfigModal();
+        initFirebase(DEFAULT_FIREBASE_CONFIG);
+        showToast("一時設定をクリアしました");
+      });
+
+      // Tabs: Join / Create
+      $("tabJoin").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        $("tabJoin").classList.add("active");
+        $("tabJoin").setAttribute("aria-selected", "true");
+        $("tabCreate").classList.remove("active");
+        $("tabCreate").setAttribute("aria-selected", "false");
+        $("panelJoin").classList.remove("hidden");
+        $("panelCreate").classList.add("hidden");
+      });
+
+      $("tabCreate").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        $("tabCreate").classList.add("active");
+        $("tabCreate").setAttribute("aria-selected", "true");
+        $("tabJoin").classList.remove("active");
+        $("tabJoin").setAttribute("aria-selected", "false");
+        $("panelCreate").classList.remove("hidden");
+        $("panelJoin").classList.add("hidden");
+      });
+
+      // Privacy toggle: Public vs Private (合言葉なし / あり)
+      $("optPublic").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        state.isPrivateCreate = false;
+        $("optPublic").classList.add("active");
+        $("optPrivate").classList.remove("active");
+        $("passcodeBox").classList.add("hidden");
+        $("privacyHint").textContent = "公開部屋としてロビー一覧に表示され、誰でもワンタップで参加できます。";
+      });
+
+      $("optPrivate").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        state.isPrivateCreate = true;
+        $("optPrivate").classList.add("active");
+        $("optPublic").classList.remove("active");
+        $("passcodeBox").classList.remove("hidden");
+        $("privacyHint").textContent = "一覧には表示されません。合言葉または招待URLを知っている人だけが入室できます。";
+        if (!$("inputCreatePass").value.trim()) {
+          $("inputCreatePass").value = randomDigits(4);
+        }
+      });
+
+      $("btnRandPass").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        $("inputCreatePass").value = randomDigits(4);
+      });
+
+      // Lobby actions
+      $("btnCreateRoom").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        createRoom({
+          isPrivate: state.isPrivateCreate,
+          passcode: $("inputCreatePass").value
+        });
+      });
+
+      $("btnJoinPrivate").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        joinByPasscodeOrId($("inputJoinPass").value);
+      });
+
+      $("btnQuickMatch").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        quickMatch();
+      });
+
+      $("btnStartCpu").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        startCpuBattle();
+      });
+
+      // Waiting actions
+      $("btnCopyUrl").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        copyText(buildInviteUrl());
+      });
+
+      $("btnShareUrl").addEventListener("click", async () => {
+        unlockAudio(); SFX.tap();
+        const url = buildInviteUrl();
+        const isPriv = $("waitBadge").classList.contains("badge-private");
+        const code = $("waitCodeValue").textContent.trim();
+        const text = isPriv
+          ? `オンラインジャンケンで対戦しよう！合言葉: ${code}`
+          : `オンラインジャンケンで対戦しよう！（公開部屋 #${code}）`;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: "JANKEN ONLINE", text, url });
+            return;
+          } catch (_) {}
+        }
+        copyText(`${text}\n${url}`);
+      });
+
+      $("btnCancelWait").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        leaveOnlineRoom();
+      });
+
+      // Battle hand selection
+      ["btnRock", "btnScissors", "btnPaper"].forEach((id) => {
+        $(id).addEventListener("click", (e) => {
+          unlockAudio();
+          SFX.select();
+          const hand = e.currentTarget.dataset.hand;
+          if (state.mode === "cpu") {
+            selectCpuHand(hand);
+          } else {
+            selectOnlineHand(hand);
+          }
+        });
+      });
+
+      $("btnRematch").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        if (state.mode === "cpu") {
+          nextCpuRound();
+        } else {
+          requestOnlineRematch();
+        }
+      });
+
+      $("btnLeaveBattle").addEventListener("click", () => {
+        unlockAudio(); SFX.tap();
+        if (state.mode === "cpu") {
+          clearTimers();
+          showView("lobby");
+        } else {
+          leaveOnlineRoom();
+        }
+      });
+    }
+
+    // =========================================================================
+    // Boot
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedName = safeStorageGet("janken_name");
+      if (savedName) $("inputName").value = savedName;
+      bindEvents();
+      const cfg = getActiveConfig();
+      initFirebase(cfg);
+    });
+  </script>
+</body>
+</html>
